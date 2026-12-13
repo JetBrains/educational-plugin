@@ -10,6 +10,7 @@ import com.jetbrains.cidr.cpp.cmake.workspace.CMakeWorkspace
 import com.jetbrains.cidr.cpp.execution.testing.CMakeTestRunConfiguration
 import com.jetbrains.cidr.execution.BuildTargetAndConfigurationData
 import com.jetbrains.cidr.execution.BuildTargetData
+import com.jetbrains.cidr.execution.CidrConfigurationTypeBase
 import com.jetbrains.cidr.execution.ExecutableData
 import com.jetbrains.cidr.execution.testing.google.CidrGoogleTestRunConfigurationType
 import com.jetbrains.cidr.execution.testing.tcatch.CidrCatchTestRunConfigurationType
@@ -57,9 +58,22 @@ open class CppEduTaskChecker(task: EduTask, envChecker: EnvironmentChecker, proj
 }
 
 class CppCatchEduTaskChecker(task: EduTask, envChecker: EnvironmentChecker, project: Project) : CppEduTaskChecker(task, envChecker, project) {
-  override fun getFactory(): ConfigurationFactory = CidrCatchTestRunConfigurationType.getInstance().getFactory()
+  override fun getFactory(): ConfigurationFactory = CidrCatchTestRunConfigurationType.getInstance().activeBuildSystemFactory(project)
 }
 
 class CppGEduTaskChecker(task: EduTask, envChecker: EnvironmentChecker, project: Project) : CppEduTaskChecker(task, envChecker, project) {
-  override fun getFactory(): ConfigurationFactory = CidrGoogleTestRunConfigurationType.getInstance().getFactory()
+  override fun getFactory(): ConfigurationFactory = CidrGoogleTestRunConfigurationType.getInstance().activeBuildSystemFactory(project)
+}
+
+/**
+ * Returns the factory of the active build system of [project].
+ * CLion 2026.3.1 added `getFactory(Project)`. Its no-arg `getFactory()` returns a factory that throws.
+ * An older CLion has only `getFactory()`, so this function finds the method at run time.
+ * TODO: call `getFactory(project)` directly when the minimum platform is 263.3.
+ */
+private fun CidrConfigurationTypeBase.activeBuildSystemFactory(project: Project): ConfigurationFactory {
+  val withProject = javaClass.methods.find {
+    it.name == "getFactory" && it.parameterTypes.contentEquals(arrayOf(Project::class.java))
+  }
+  return withProject?.invoke(this, project) as? ConfigurationFactory ?: getFactory()
 }
